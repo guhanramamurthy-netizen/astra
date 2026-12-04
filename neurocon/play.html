@@ -965,6 +965,8 @@ body.play-body{overflow:auto;overscroll-behavior:none}
 .pname{font-weight:700;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pscore{margin-left:auto;font-variant-numeric:tabular-nums;font-weight:800;font-size:20px}
 .prank{font-size:12px;color:var(--dim);letter-spacing:.1em}
+.pteam{font-size:12px;font-weight:700;color:var(--acc);letter-spacing:.05em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:36vw}
+.pteamline{font-size:22px;font-weight:700;color:var(--acc);margin:2px 0 12px;letter-spacing:.02em}
 .pring{height:4px;background:var(--panel2);border-radius:99px;overflow:hidden;margin:10px 0 4px}
 .pring i{display:block;height:100%;background:var(--acc);transition:width .25s linear}
 .pring.low i{background:var(--warn)}
@@ -11005,7 +11007,9 @@ Play.prototype.bind = function () {
     }
     self.q = q; self.render();
   });
-  this.room.onEvent('pub', function (p) { self.pub = p || {}; self.renderTop(); });
+  this.room.onEvent('pub', function (p) { self.pub = p || {}; self.renderTop(); self.renderBar();
+    /* the team arrives a moment after joining (the stage gives teams in turn): redraw the waiting screen so it shows */
+    var ph = (self.state || self.room.state || {}).phase; if (!ph || ph === 'lobby') self.render(); });
   this.room.onEvent('me', function (m) {
     /* My record disappearing means the host signed the room out between the
      * rehearsal and the real thing. Return to the join screen rather than
@@ -11044,9 +11048,10 @@ Play.prototype.shell = function () {
   clear(this.root);
   this.bar = el('div', 'pbar');
   this.nameEl = el('div', 'pname', this.me.n || '');
+  this.teamEl = el('div', 'pteam', '');
   this.rankEl = el('div', 'prank', '');
   this.scoreEl = el('div', 'pscore', String(this.me.s || 0));
-  this.bar.appendChild(this.nameEl); this.bar.appendChild(this.rankEl);
+  this.bar.appendChild(this.nameEl); this.bar.appendChild(this.teamEl); this.bar.appendChild(this.rankEl);
   this.bar.appendChild(this.scoreEl);
 
   this.ring = el('div', 'pring'); this.ring.appendChild(el('i'));
@@ -11065,6 +11070,13 @@ Play.prototype.renderBar = function () {
   this.nameEl.textContent = this.me.n || '';
   this.scoreEl.textContent = String(this.me.s || 0);
   this.rankEl.textContent = this.me.rank ? '#' + this.me.rank : '';
+  if (this.teamEl) this.teamEl.textContent = this.myTeam();
+};
+
+/* My team, given by the stage in turn as phones join (the host writes pub/team/<pid>). */
+Play.prototype.myTeam = function () {
+  var t = this.pub && this.pub.team, pid = this.room && this.room.pid;
+  return (t && pid && t[pid]) || '';
 };
 
 Play.prototype.renderTop = function () {
@@ -11155,6 +11167,8 @@ Play.prototype.drawWager = function (q) {
 Play.prototype.drawWait = function (big, sub) {
   var w = el('div', 'pwait');
   w.appendChild(el('div', 'big', big));
+  var tm = this.myTeam();
+  if (tm && big !== 'LOCKED' && big !== 'PAUSED') w.appendChild(el('div', 'pteamline', 'Team ' + tm));
   w.appendChild(el('div', null, sub || ''));
   this.body.appendChild(w);
 };
